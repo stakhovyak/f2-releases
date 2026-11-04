@@ -1,17 +1,17 @@
-GNU AFFERO GENERAL PUBLIC LICENSE
-Version 3, 19 November 2007
+Copyright (c) 2024-2026 weuoimi. All rights reserved.
 
-Copyright (C) 2024-2026 weuoimi
+F2 — its source code, the SuperCollider unit library in sc/, its documentation, images and
+project template, every other file in this repository, and the applications built from them
+(the "Software") — is proprietary software. No license is granted. No part of the Software
+may be copied, modified, merged, published, distributed, sublicensed or sold, in source or
+binary form, without the prior written permission of the copyright holder.
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published
-by the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
+F2 runs SuperCollider, which the user installs separately and which is distributed under its
+own license; F2 does not include it and links against nothing of it. Third-party components
+included in the builds remain under their own licenses.

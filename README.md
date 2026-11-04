@@ -6,11 +6,7 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/SuperCollider-3.13+-2d5a2d?style=flat-square" alt="SuperCollider">
-  <img src="https://img.shields.io/badge/Tauri-v2-b35a00?style=flat-square" alt="Tauri">
-  <img src="https://img.shields.io/badge/Rust-1.82+-8a4a2a?style=flat-square" alt="Rust">
-  <img src="https://img.shields.io/badge/Go-1.24-4a7a8a?style=flat-square" alt="Go">
-  <img src="https://img.shields.io/badge/Vue-3.5-3a6a3a?style=flat-square" alt="Vue">
-  <img src="https://img.shields.io/badge/license-AGPL--3.0-8a7d5a?style=flat-square" alt="License">
+  <img src="https://img.shields.io/badge/license-proprietary-8a7d5a?style=flat-square" alt="License">
 </p>
 
 ---
@@ -18,7 +14,7 @@
 ## You can toggle between Bright and Dark
 
 <p align="center">
-  <a href="/docs/images/shot1.png">
+  <a href="docs/images/shot1.png">
     <img src="docs/images/shot1.png" width="46%" title="click to see" />
   </a>
   <a href="docs/images/shot2.png">
@@ -37,7 +33,10 @@
 ## Install
 
 F2 **drives the SuperCollider on your machine and does not ship its own**, so SC
-comes first. Without it the app opens and the engine never boots.
+comes first. One install gives F2 the two programs it needs: `scsynth`, the audio
+server F2 plays through, and `sclang`, which F2 runs in the background to compile a
+project's own synths and effects when the project opens and whenever you save one
+of them. Without SuperCollider the app opens, but no project does.
 
 | system  | SuperCollider 3.13+                                                          |
 | ------- | ---------------------------------------------------------------------------- |
@@ -45,86 +44,77 @@ comes first. Without it the app opens and the engine never boots.
 | Linux   | `apt install supercollider` · `dnf install supercollider`                     |
 | Windows | the installer from [supercollider.github.io](https://supercollider.github.io/downloads) |
 
-Optional: **sc3-plugins**. Without it the engine loads and plays, and two things
-degrade, each saying so once in the post window: the Sampler's Spectral mode
-falls back to a simpler algorithm, and four of the eleven filter models (`sk`,
-`svf`, `fizz`, `ripple`) are not built — a save asking for one plays the unit's
-default model, and the card marks them. Everything else is unaffected.
+Optional: **sc3-plugins**. Without it everything plays, and three things stand in
+for what the pack builds, each said once by F2: four of the eleven filter models
+(`sk`, `svf`, `fizz`, `ripple`) are not available — a save asking for one plays the
+unit's default model, and the card marks them; the Sampler's Spectral mode plays a
+`Warp1` stand-in under the same name, a time-stretch without the spectral controls
+(no formants, REHARM, phase dispersion or Preserve Onsets); and the Reverb's `jp`
+and `grey` engines play its own delay network.
 
 Then take the installer for your system from the releases page: `.deb`, `.rpm`
 or `.AppImage` on Linux, `.dmg` on macOS (one universal build for both Intel
-and Apple Silicon), `.msi` or the NSIS `.exe` on Windows.
+and Apple Silicon), `.msi` or the NSIS `.exe` on Windows. The installers are not
+signed yet — there are no certificates — so macOS blocks the first open, and
+Windows shows a SmartScreen warning.
 
-If F2 cannot find SuperCollider, point it at the binary with the `F2_SCLANG`
-environment variable.
-
----
-
-## Documentation
-
-- **[docs/wiki/](docs/wiki/)** — the wiki: 29 pages covering the paradigm, the
-  runtime, every element of the interface, the modulation system, the built-in
-  synth library, and how to write your own instruments and effects. Start at
-  [Home](docs/wiki/Home.md) and [Philosophy](docs/wiki/Philosophy.md); it is
-  also published as this repository's GitHub Wiki.
-- A Russian translation of the older single-file manual is kept at
-  `docs/manuals/MANUAL.ru.md`. It predates the wiki and is no longer updated.
+If F2 cannot find SuperCollider, or should run another one, name the binaries in Config →
+**SuperCollider paths**, which are auto by default; the `F2_SCLANG` and `F2_SCSYNTH`
+environment variables win over both (see [Environment variables](#environment-variables)).
 
 ---
 
 ## Workflow
 
-f2 is built around a tree-based pattern sequencer that compiles to
-SuperCollider's JITLib pattern system. The core loop is: build a tree of blocks
-→ f2 compiles it to SC code → SC plays it live. Everything is hot-swappable.
+f2 is built around a tree-based pattern sequencer: build a tree of blocks, and f2
+plays it live on SuperCollider's server. Everything is hot-swappable.
 
 ### 1. Create a project
 
-Open f2, go to the **Welcome** tab, create or select a project. A project is a
-folder on disk with this structure (see [Project Structure](#project-structure)
-below). f2 boots SuperCollider automatically, loads your synths, effects, and
-samples.
+Open f2: it opens on **config**, on its **welcome** category, f2's own page: the
+version and the links. The **asset folder** under it is the list of your projects.
+Create or select a project there. A project is a folder on disk with this structure
+(see [Project Structure](#project-structure) below). f2 starts SuperCollider's server itself; opening a project compiles its
+synths and effects and loads its samples into the server. The
+[project template](docs/project-template/) is a good place to start.
 
-![](/docs/images/shot11.png)
+![](docs/images/shot11.png)
 
-click on the boot button:
+click on the boot button; the **MENU** at the top left then leads to the project's
+tensor, rack and log:
 
-![](/docs/images/shot12.png)
+![](docs/images/shot12.png)
 
-check the logs in shell tab:
-
-![](/docs/images/shot13.png)
+The **log** view shows how the open and the compile went.
 
 ### 2. Build a sound in the Tensor canvas
 
-The **Tensor** tab is your main workspace — an infinite 2D canvas where you
+The **tensor** view is your main workspace — an infinite 2D canvas where you
 place **blocks**. Each block is a grid of cells. Each cell holds a preset
 (instrument + parameters). Right-click or double-click empty space to add
 blocks.
 
 Blocks are wired into a **tree** using structural operators:
 
-| Operator | Symbol | Meaning                                                       |
-| -------- | ------ | ------------------------------------------------------------- |
-| `wseq`   | `~w`   | Weighted sequence — plays children in order, each for N beats |
-| `seq`    | `~q`   | Sequence — plays children one after another, equal weight     |
-| `par`    | `~c`   | Parallel — plays children simultaneously                      |
-| `rand`   | `~r`   | Random — picks one child at random each cycle                 |
-| `wrand`  | `~rw`  | Weighted random — random with probability weights             |
+| Operator   | Meaning                                                                        |
+| ---------- | ------------------------------------------------------------------------------ |
+| `sequence` | plays children in order, each for its share of the window (its weight)        |
+| `order`    | splits the window into slots; which child sits in which slot is drawn each loop |
+| `parallel` | plays children simultaneously; with weights, one child leads the others' draws  |
+| `choice`   | picks one child each loop, odds by weight, optionally with a memory matrix     |
 
-You can nest operators to any depth. A `wseq` containing a `par` of two blocks
-alongside a `rand` of three more is a single tree that f2 compiles to one SC
-pattern expression.
+You can nest operators to any depth. A `sequence` containing a `parallel` of two
+blocks alongside a `choice` of three more is a single tree.
 
-![](/docs/images/shot14.png)
+![](docs/images/shot14.png)
 
 ### 3. Build the instrument in the deck
 
-A preset is not one `SynthDef` any more: it is a **strip of cards** — a source,
-then processors, in order. Open the **deck** (the tab at the bottom right) and
-insert cards into the strip; drag them to reorder the chain.
+A preset is a **strip of cards** — a source, then processors, in order. Open the
+**deck** (the tab at the bottom right) and insert cards into the strip; drag them
+to reorder the chain.
 
-Three sources ship with f2, and each is a full instrument rather than a demo:
+Six sources ship with f2. Five are full instruments rather than demos:
 
 - **Polysynth** — two oscillators with a sub, unison and the shared filter and
   envelope blocks.
@@ -135,20 +125,26 @@ Three sources ship with f2, and each is a full instrument rather than a demo:
 - **Polymer** — one oscillator SLOT with nine models to put in it: `union`,
   `sine`, `tri`, `pulse`, `saw`, `phase1`, `swarm`, `bite` and `scrawl` — the
   last of which you draw yourself, point by point, in the wave display.
+- **FM-4** — four sine operators and a noise leg with a modulation matrix between
+  them, and the envelope block; no filter.
+- **Phase-4** — four stereo phase-distortion oscillators that phase-modulate one
+  another, into the filter block and its envelope.
 
-All three share the same two blocks, so what you learn on one you know on the
-others: **eleven filter models** (`poly ld mg sk svf comb xp vowels fizz rasp
-ripple`, each with its own configuration) and **seven envelope models** (`adsr
-ahdsr ar ad pluck shot segments` — `segments`, like `scrawl`, being one you
-draw).
+The sixth, **Tape**, is a granular tape motor and slicer.
 
-Thirteen **processors** follow the source in the strip: `comb conv fold modal
-pluck scat shift shim spec stut tran voc xspec`. They are one card built from
-the same blocks — an input conditioner, the unit's own band, an ADSR with a
-drawn curve, and a three-band EQ — so a processor f2 has never seen renders
-correctly from its SynthDesc.
+Polysynth, Sampler, Polymer and Phase-4 share the same two blocks, and FM-4 the
+envelope block, so what you learn on one you know on the others: **eleven filter
+models** (`poly ld mg sk svf comb xp vowels fizz rasp ripple`, each with its own
+configuration) and **seven envelope models** (`adsr ahdsr ar ad pluck shot
+segments` — `segments`, like `scrawl`, being one you draw).
 
-Everything is live: a knob reaches the playing patch instantly, no redeploy.
+The **processors** follow the source in the strip: the first thirteen (`comb conv
+fold modal pluck scat shift shim spec stut tran voc xspec`), the receiver `recv`,
+the dynamics `tctrl dess dyn plim`, the Tool, Saturator and Amp (`tool sat
+ampx`), the Filter `flt`, the Reverb `space`, EQ+ `eqx`, and in a deck the split
+lane `lane`.
+
+Everything is live: a knob reaches the playing patch instantly.
 
 ### 4. Modulate with windows and scopes
 
@@ -178,15 +174,14 @@ own captioned rail in the sidebar:
 
 Randomness is fully deterministic (seeded per row/scene/iteration), value
 edits are heard immediately, and structural edits restart the row smoothly on
-the next loop boundary. The complete semantics — windows, ranks, spans, phase
-and seed inlets, macro channels — are covered in
-[the wiki](docs/wiki/Home.md).
+the next loop boundary.
 
-![Param and Ramp param locks](/docs/images/shot7.png)
+<img src="docs/images/shot7.png" width="539" alt="Param and Ramp param locks" />
 
-![Fx and Fx Ramp param locks](/docs/images/shot8.png)
+<img src="docs/images/shot8.png" width="539" alt="Fx and Fx Ramp param locks" />
 
-![Lock ramp param lock](/docs/images/shot9.png)
+<img src="docs/images/shot9.png" width="539"
+     alt="A ramp routed through ⇢ target into the value of a param lock" />
 
 ### 5. Modal Harmony
 
@@ -197,41 +192,58 @@ voice-leading), each with its own octave range, glide and preset bindings.
 Harmony overrides only the pitch of the bound presets — their amp, timbre and
 modulation stay intact.
 
-![](/docs/images/shot15.png)
+<img src="docs/images/shot15.png" width="340" alt="The harmony sidebar" />
 
 ### 6. Use Scenes for live performance
 
 Open the **Scenes** sidebar (`2` hotkey). Scenes give you a grid of rows ×
 scene cells. Each row is an independent stream with its own loop length on the
-shared clock. Click the play square to launch a cell — it compiles and sends to
-SC (additive, doesn't stop other rows). Multiple rows play simultaneously with
-native SC quant synchronization.
+shared clock. Click the play square to launch a cell — the row starts on its next
+loop boundary (additive, doesn't stop other rows). Multiple rows play
+simultaneously on one clock.
 
-- **Pending state**: after clicking play, the cell pulses until SC confirms
-  playback via telemetry.
+- **Pending state**: after clicking play, the cell pulses until the row has
+  started.
 - **Auto-save**: editing a cell in the canvas automatically captures changes
   back to the scene.
-- **Progress bar**: a sweep animation shows cycle position, tied to telemetry
-  heartbeat.
+- **Progress bar**: a sweep animation shows the cycle position.
 - **Double-click** a cell to load it into the canvas for editing.
-- **Program mode**: the `scenes | program` toggle turns each row into a launch
-  program — a tree of scenes and `~q`/`~rw` containers with per-node repeat
-  counts and an end policy (loop / hold / stop).
 - **Macro knobs** live beside the preset's own; arm one and click any knob in
   the deck, the palette or any scope to bind it. Every modulator inlet in every
   row can listen to them.
 
-![Scenes sidebar](/docs/images/shot10.png)
+![Scenes sidebar](docs/images/shot10.png)
 
 ### 7. Route through the Rack
 
-The **Rack** tab provides tools for constructing the fx rack tree of any
+The **rack** view provides tools for constructing the fx rack tree of any
 complexity, with splitters and mergers. Each bus has insert slots loaded from
 your project's `Effects/` folder, plus `merge` nodes (mix another bus in — send
 topologies) and `split` nodes (parallel branches, as full copies or crossover
-frequency bands). Audio routing uses `outBus` on presets — set a preset's bus
-to route it to a specific rack bus. The design sucks so far so i won't publish
-a preview photo, but it does the job perfectly.
+frequency bands). Audio routing is set on the tree — a tree node's bus routes
+its whole subtree to a specific rack bus.
+
+### 8. Record the master
+
+The round button at the right end of the top bar records the final mix — the
+two output channels, after the rack — into the open project's `Recordings/`
+folder. Click it to start and again to stop; while it records it pulses red and
+the timer beside it counts the minutes and seconds.
+
+- **The file** is `Recordings/f2-YYYYMMDD-HHMMSS.wav`, after the local date and
+  time of the start. The folder is made on the first take, and a take started
+  in the same second as an existing file gets `-2`, `-3`, …. It is a 24-bit
+  WAV, two channels at the server's sample rate.
+- **What refuses.** Nothing records while no project is open: a click then says
+  why in the **log**. A second start while a take runs is refused, and the
+  log names that take.
+- **What ends a take.** Its project closing: the project's **stop** in the
+  asset folder, removing it from the list, an open that fails, or opening
+  another project. The tensor's `stop` and the hush do not. Quitting the app
+  ends it cleanly too, on every platform.
+
+The **log** says where each take goes when it starts, and its length once
+the file is complete (`[rec] saved …`).
 
 ### Keyboard shortcuts
 
@@ -267,57 +279,46 @@ An f2 project is a folder with the following layout:
 
 ```
 my-project/
-├── Synths/                 # Your SynthDefs — auto-loaded on boot
+├── Synths/                 # Your SynthDefs — compiled when the project opens or recompiles
 │   ├── synthPrimitives.scd
 │   ├── kit1.scd
 │   └── granuS.scd
-├── Effects/                # Your effects — auto-loaded into rack repo
+├── Effects/                # Your effects — compiled into the rack's repository
 │   ├── lushRev.scd
 │   ├── chamber.scd
 │   ├── shimmerRev.scd
 │   ├── repeater.scd
 │   ├── phaser.scd
 │   └── amp.scd
-├── Samples/                # Audio files (wav/aif/flac) → ~samples dict
-│   ├── kicks/
+├── Samples/                # Audio files (wav/aif/aiff/flac/ogg) → buffers on the server
+│   ├── kicks/              #   kicks/808.wav is the sample kicks_808
 │   └── textures/
-├── ModalSamples/           # JSON modal analysis data → ~modalBuffers
-├── Plugins/                # §plugins saved cards / presets / blocks (<Name>.f2p.json),
+├── Plugins/                # Saved cards / presets / blocks (<Name>.f2p.json),
 │   ├── Fat Bass.f2p.json   #   offered back in every insert menu of this project
 │   └── Groove.f2p.json
-└── f2_sessions/            # Auto-saved session JSON files
+├── f2_sessions/            # Auto-saved session JSON files
+├── Recordings/             # The record button's takes (f2-<date>-<time>.wav),
+│                           #   made on the first one
+└── .f2/fx/                 # What the compile writes: the SynthDef files, the tables
 ```
 
-> There was a time when you had to manually place the dsl and boot sc files in
-> the project for it to work, now F2 constructs boot file and loads dsl
-> automatically
-
-### The repository itself
-
-```
-f2/
-├── src/                    # Vue 3.5 + Pinia front end
-├── core/                   # Go sidecar: the modulation engine (stdlib only,
-│                           #   zero third-party dependencies)
-├── src-tauri/              # Rust shell: window, sclang process, OSC bridge
-├── sc/                     # The SuperCollider engine — f2units, f2dsl, boot,
-│                           #   and sc/nrt/*.scd, which prove it by rendering audio
-├── docs/                   # Manuals and the design specifications
-└── .github/workflows/      # CI on every push, installers on every tag
-```
+The [project template](docs/project-template/) is a complete example: synths,
+effects and presets to copy from.
 
 ---
 
 ## Writing Synths for f2
 
-A synth file goes in `Synths/` and is a plain `.scd` file that gets loaded
-(executed) at boot. It should define one or more `SynthDef`s and optionally
-register presets in `~defs`.
+A synth file goes in `Synths/` and is a plain `.scd` file, compiled when the
+project opens and after each save: every `SynthDef` it adds becomes a definition
+f2 can play. It should define one or more `SynthDef`s and optionally register
+presets in `~defs`.
 
-> The three built-in sources (Polysynth, Sampler, Polymer) and the thirteen
-> processors are generated by `sc/f2units.scd` and need none of this — the
-> contract below is for **your own** instruments, which sit alongside them in
-> the same deck.
+> The six built-in sources and the built-in processors are built into f2 and
+> need none of this — the contract below is for
+> **your own** instruments, which sit alongside them in the same deck. The unit
+> library a synth file can use, including `~f2Table`, is supplied with the
+> application and loaded before your synth files.
 
 ### Required contract
 
@@ -325,49 +326,46 @@ Every synth must have these args:
 
 ```supercollider
 SynthDef(\mySynth, {
-    |out=0, tel_bus=0, gate=1,
+    |out=0, gate=1,
      freq=200, pitchLag=0, amp=0.5, pan=0,
-     atk=0.01, dec=0.3, sus=0.7, rel=0.5, curve= -4,
      // ... your custom params ...
-     colorID=1|
+     atk=0.01, dec=0.3, sus=0.7, rel=0.5, curve= -4|
 
     var env, sig;
 
     // 1. PITCH — always use Lag for portamento support
     var smoothFreq = Lag.kr(freq, pitchLag);
 
-    // 2. ENVELOPE — gate-based ADSR, doneAction:2
+    // 2. ENVELOPE — gate-based ADSR; the node stays (doneAction: 0)
     env = EnvGen.kr(
         Env.adsr(atk, dec, sus, rel, 1, curve),
-        gate, doneAction: 2);
+        gate, doneAction: 0);
 
     // 3. YOUR SIGNAL CHAIN
     sig = SinOsc.ar(smoothFreq) * env * amp;
 
-    // 4. TELEMETRY — call ~mkTel for visualizer data
-    //    args: synthTypeID, colorID, env, amp, pan,
-    //          posX(0-1), posY(0-1), p0, p1, p2, p3, tel_bus
-    ~mkTel.(42, colorID, env, amp, pan,
-        pan.linlin(-1, 1, 0, 1),
-        freq.explin(20, 20000, 0, 1),
-        0, 0, 0, 0, tel_bus);
-
-    // 5. OUTPUT — stereo via Pan2
+    // 4. OUTPUT — stereo via Pan2
     Out.ar(out, Pan2.ar(sig, pan));
 }).add;
 ```
 
 **Key rules:**
 
-- `out` — output bus (rack routing sets this automatically)
-- `tel_bus` — telemetry control bus (provided by f2)
-- `gate` — must be present for pattern-based envelopes
-- `freq`, `amp`, `pan` — standard pattern keys
-- `pitchLag` — enables Pmono glide support
-- `atk/dec/sus/rel/curve` — standard ADSR (patterns set these)
-- `colorID` — integer for visualizer color mapping
-- `doneAction: 2` — synth frees itself when envelope ends
-- Call `~mkTel` for real-time telemetry (visualizer, waveform monitor)
+- `out` — output bus (f2 sets it: the rack bus of the cell's tree node, a deck, a
+  port)
+- `gate` — opened at each note's onset and closed at its end; the envelope must
+  follow it
+- `freq`, `amp`, `pan` — the note's pitch, level and position; `freq` is set on
+  every note
+- `pitchLag` — glide: the lag on `freq`, a knob like any other
+- `atk/dec/sus/rel/curve` — standard ADSR, knobs like any other
+- `doneAction: 0` — the node stays. F2 spawns a preset's voices once and gates the
+  same node note after note; a synth that frees itself (`doneAction: 2`) is silent
+  after its first release. A percussive envelope needs the gate too:
+  `EnvGen.kr(Env.perc(atk, rel), gate)`
+- `~mkTel` and `tel_bus` are optional: nothing in f2 reads what `~mkTel` writes.
+  Keep the call or drop it with the argument; the sound is the same. `colorID` is
+  harmless: nothing reads it
 
 ### Registering presets (optional)
 
@@ -377,43 +375,30 @@ After the SynthDef, register named presets in `~defs`:
 ~defs[\myBass] = (
     instrument: \mySynth,
     atk: 0.001, dec: 0.25, sus: 0.3, rel: 0.4,
-    tone: 2500, drive: 1.3, colorID: 1
+    tone: 2500, drive: 1.3
 );
 
 ~defs[\myPad] = (
     instrument: \mySynth,
     atk: 0.8, dec: 1.0, sus: 0.9, rel: 2.0,
-    vibDepth: 0.1, colorID: 6
+    vibDepth: 0.1
 );
 ```
 
 f2 imports these presets automatically when you click **ctx** (reload context).
-Each preset appears in the Palette with its parameters as rotary knobs.
-
-### Registering synthTypes (optional)
-
-For the visualizer to know your synth's class and signature params:
-
-```supercollider
-~synthTypes = ~synthTypes ?? Dictionary.new;
-~synthTypes[42] = (
-    name: \mySynth,
-    class: \tonal,         // \tonal, \perc, \noise, \pad
-    params: #[tone, drive, vibDepth, modDepth]
-);
-```
+Each preset appears in the Palette; select it, and its parameters are rotary
+knobs in the deck.
 
 ### Full example: FM synth with presets
 
 ```supercollider
 SynthDef(\fmX, {
-    |out=0, tel_bus=0, gate=1,
+    |out=0, gate=1,
      freq=200, pitchLag=0, amp=0.5, pan=0,
      atk=0.01, dec=0.3, sus=0.7, rel=0.5, curve= -4,
      ratio=2, index=5, fbAmt=0,
      drift=0, vibRate=5, vibDepth=0,
-     tone=16000, drive=1.0,
-     colorID=1|
+     tone=16000, drive=1.0|
 
     var env, sig, smoothFreq, mod, carrier;
 
@@ -421,7 +406,7 @@ SynthDef(\fmX, {
         + (SinOsc.kr(vibRate) * vibDepth * freq * 0.01)
         + (LFNoise1.kr(drift.linlin(0,1,0.1,5)) * drift * freq * 0.004);
 
-    env = EnvGen.kr(Env.adsr(atk,dec,sus,rel,1,curve), gate, doneAction:2);
+    env = EnvGen.kr(Env.adsr(atk,dec,sus,rel,1,curve), gate, doneAction:0);
 
     mod = SinOsc.ar(smoothFreq * ratio) * smoothFreq * index;
     carrier = SinOsc.ar(smoothFreq + mod + (LocalIn.ar(1) * fbAmt * smoothFreq));
@@ -430,21 +415,17 @@ SynthDef(\fmX, {
     sig = carrier * env * amp;
     sig = LPF.ar(sig.tanh, tone);
 
-    ~mkTel.(10, colorID, env, amp, pan,
-        pan.linlin(-1,1,0,1), freq.explin(20,20000,0,1),
-        index/20, fbAmt, ratio/16, drive/10, tel_bus);
-
     Out.ar(out, Pan2.ar(sig, pan));
 }).add;
 
 // Presets
 ~defs[\fmBass] = (instrument: \fmX, ratio:1, index:10, fbAmt:0.15,
-    atk:0.001, dec:0.25, sus:0.3, rel:0.4, tone:2500, colorID:1);
+    atk:0.001, dec:0.25, sus:0.3, rel:0.4, tone:2500);
 ~defs[\fmLead] = (instrument: \fmX, ratio:2, index:6,
-    atk:0.05, dec:0.3, sus:0.7, rel:0.6, vibDepth:0.08, colorID:1);
+    atk:0.05, dec:0.3, sus:0.7, rel:0.6, vibDepth:0.08);
 ```
 
-![The fmX inside the pallete panel](/docs/images/shot5.png)
+![fmBass and fmLead in the palette, and the knobs of fmX in the deck](docs/images/shot5.png)
 
 Now you can play and tinker with its params as they are resolved automatically
 and registered as live-controllable knobs — change them while the patch plays
@@ -453,8 +434,9 @@ and hear the difference right away.
 ## Writing Effects for f2
 
 An effect file goes in `Effects/` and must be a **bare function** (not a
-SynthDef). The file returns a function that f2 wraps into an Ndef inside the
-rack.
+SynthDef). The file returns a function that f2 wraps into a SynthDef, `fx_<name>`
+— one control per argument, an `out` control prepended, the result written with
+`Out.ar` — and the rack spawns it as a node.
 
 ### Required signature
 
@@ -475,12 +457,13 @@ rack.
 
 **Key rules:**
 
-- First arg must be `in` (bus index) — f2 checks for this to validate the file
+- First arg must be `in` (bus index) — f2 keeps the file as an effect only when
+  its function has an `in` argument, and prints `[Err] <name> ignored.` otherwise
+- No `out` arg — f2 provides it, and refuses an effect that names its own
 - Read stereo: `In.ar(in, 2)`
 - Return stereo signal (2 channels)
 - Use `XFade2` or similar for dry/wet mixing
-- All params get `Lag.kr` automatically by the rack — no need to smooth yourself
-  (but you can for extra control)
+- Nothing smooths your params for you — use `Lag.kr` where a jump would click
 - The filename becomes the effect name: `myDelay.scd` → `\myDelay` in the rack
 
 ### Minimal effect (volume/pan)
@@ -498,7 +481,7 @@ rack.
 
 ```supercollider
 // Effects/lushRev.scd
-{ |in, mix=0.5, decay=6, damp=0.2, brightness=5000, tel_bus|
+{ |in, mix=0.5, decay=6, damp=0.2, brightness=5000|
     var sig = In.ar(in, 2);
     var input = LeakDC.ar(sig);
     var verb = FreeVerb2.ar(input[0], input[1], 1.0,
@@ -525,102 +508,40 @@ rack.
 }
 ```
 
-![param locks with registered effects](/docs/images/shot6.png)
+<img src="docs/images/shot6.png" width="539" alt="param locks with registered effects" />
 
 ### Tips
 
 - Always `Limiter.ar` or `.tanh` feedback loops to prevent blowups
 - Use `Sanitize.ar` after reverbs (catches NaN from extreme settings)
 - `LeakDC.ar` before reverbs prevents DC offset buildup
-- Effects can have `tel_bus` arg for telemetry — same `~mkTel` contract
-- Keep parameter ranges sane (use `Spec.add` in your synth files if needed)
+- `~mkTel` and a `tel_bus` arg are optional in an effect too: keep them or drop
+  them
+- Keep parameter ranges sane: `.clip` them inside the function (`Spec.add` does
+  not reach F2)
 
 ---
 
+## Environment variables
 
-## Building it yourself
+| Variable          | Default | Description                                                            |
+| ----------------- | ------- | ---------------------------------------------------------------------- |
+| `F2_SCLANG`       | auto    | Path to the `sclang` F2 compiles a project with; wins over Config's SuperCollider paths |
+| `F2_SCSYNTH`      | auto    | Path to the `scsynth` F2 plays through; wins over Config's SuperCollider paths |
+| `F2_SCSYNTH_PORT` | `57110` | UDP port F2 starts `scsynth` on                                         |
 
-### Prerequisites
-
-- [SuperCollider](https://supercollider.github.io/) 3.13+ — at runtime, not to build
-- [Rust](https://rustup.rs/) 1.82+
-- [Node.js](https://nodejs.org/) 22+
-- [Go](https://go.dev/dl/) 1.24+ — the `core` sidecar is built as part of the bundle
-
-#### Linux additional deps
-
-```bash
-sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
-                 libxdo-dev libssl-dev libayatana-appindicator3-dev
-# …and `rpm` as well, if you want the .rpm target
-sudo apt install rpm
-```
-
-### Development
-
-```bash
-npm install
-npm run tauri dev      # hot-reload front end + Rust shell + Go core
-```
-
-Useful on their own:
-
-```bash
-npm run build          # vue-tsc --noEmit && vite build
-npm test               # vitest
-npm run build:core     # go build -C core -o . ./cmd/f2core
-```
-
-### Build
-
-One command on every platform — the targets come from `src-tauri/tauri.conf.json`
-and each host produces the ones it can:
-
-```bash
-npm run tauri build
-```
-
-| host    | you get                       |
-| ------- | ----------------------------- |
-| Linux   | `.deb`, `.rpm`, `.AppImage`   |
-| macOS   | `.dmg`, `.app`                |
-| Windows | `.msi`, NSIS `.exe`           |
-
-There is no cross compilation: a Tauri bundle is a native build, so each
-platform's installer is built on that platform. `.github/workflows/release.yml`
-does exactly that on a tag — three runners, one matrix — and publishes the
-results to a separate repository. Linux is pinned to `ubuntu-22.04` there on
-purpose: the glibc a binary links against is the oldest it will run on.
-
-macOS builds are universal (Intel + Apple Silicon in one `.dmg`). Without
-signing secrets the installers still work, but macOS shows a Gatekeeper block
-and Windows a SmartScreen warning — set the `APPLE_*` secrets and a Windows
-certificate when you have them.
-
-### Environment variables
-
-| Variable            | Default     | Description                                                   |
-| ------------------- | ----------- | ------------------------------------------------------------- |
-| `F2_SCLANG`         | auto        | Path to the `sclang` binary, when the search does not find it |
-| `F2_SC_DIR`         | bundled     | Directory of the `sc/*.scd` engine files                      |
-| `F2_SC_ADDR`        | `127.0.0.1` | Address `scsynth` is reachable at                             |
-| `F2_SC_OUT_PORT`    | `57110`     | OSC port F2 sends to                                          |
-| `F2_CORE_BIN`       | auto        | Path to the `f2core` sidecar binary                           |
-| `F2_CORE_WS_PORT`   | auto        | WebSocket port the core listens on                            |
-| `F2_CORE_EXTERNAL`  | off         | Do not spawn the core — attach to one already running         |
-| `F2_CORE_FRAMES`    | off         | Per-frame core telemetry                                      |
-| `F2_TRACE`          | off         | Verbose tracing                                               |
-
-The search for `sclang` runs in that order: `F2_SCLANG`, then the known install
-locations for the platform (on Windows every `SuperCollider*` directory under
-Program Files, `%LOCALAPPDATA%\Programs` and `%USERPROFILE%`, newest first),
-then `PATH`.
+The search for `sclang` runs in that order: `F2_SCLANG`, then the path Config's
+**SuperCollider paths** name, then the known install locations for the platform (on
+Windows every `SuperCollider*` directory under Program Files, `%LOCALAPPDATA%\Programs`
+and `%USERPROFILE%`, newest first), then `PATH`. `scsynth` is `F2_SCSYNTH` when set,
+else the one Config names; otherwise the one beside the `sclang` found, then the one
+inside a `SuperCollider.app` bundle, then `PATH`.
 
 ---
 
 ## License
 
-AGPL-3.0. See [LICENSE](LICENSE).
+Proprietary. Copyright (c) 2024-2026 weuoimi. All rights reserved. See [LICENSE](LICENSE).
 
-F2 does not distribute SuperCollider: it runs the one you installed, as a
-separate process over a stdin pipe and OSC, and links against nothing of it.
+F2 does not distribute SuperCollider: it runs the one you installed — `scsynth`
+and `sclang` as separate processes — and links against nothing of it.

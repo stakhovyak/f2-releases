@@ -8,8 +8,11 @@
 //   AM:   \amTrem  \amRing  \amPluck \amBell
 //   PAD:  \padChoir \padStrings \padBell \padWarm \padOrgan \padSaw
 //
-// PADsynth buffers generate asynchronously on boot (~3-8 sec).
-// PAD presets become playable after "[synthPrim] PAD buffers ready" message.
+// The PAD wavetables are generated at load and registered through ~f2Table
+// (sc/f2units.scd): on a booted server in a fork (~3-8 sec — the PAD presets
+// become playable after the "[synthPrim] all PAD tables and presets ready"
+// message), under F2's load-time compile synchronously, as WAV files F2 loads
+// beside the project's samples. A preset names its table as `buf: \name`.
 // FM/AM presets are available immediately.
 // ═══════════════════════════════════════════════════════════════════
 
@@ -150,14 +153,20 @@ SynthDef(\amX, {
 // ┌────────────────────────────────────────────┐
 // │  3.  \padX — PADsynth wavetable player     │
 // └────────────────────────────────────────────┘
-// Reads a PADsynth wavetable buffer.
+// Reads a PADsynth wavetable: `buf` is the table's buffer, which a preset names
+// (`buf: \choir`) and F2 resolves — the table is a WAV file F2 loads beside the
+// project's samples (on a booted server of your own, ~samples[\choir]).
 // L/R offset for stereo, detuned double for thickness.
-// bufnum + bufBasePitch auto-filled by ~defs presets.
+// buf + bufBasePitch auto-filled by ~defs presets.
+// The rate keeps BufRateScale: a table is tuned for the rate it was generated
+// at, and that is the rate its buffer carries (the WAV's nominal rate) — on a
+// server at another rate the scale is what keeps the pitch where the preset asks
+// for it.
 
 SynthDef(\padX, {
 	|out=0, tel_bus=0, gate=1,
 	freq=261.6, pitchLag=0, amp=0.5, pan=0,
-	bufnum=0, bufBasePitch=261.6,
+	buf=0, bufBasePitch=261.6,
 	atk=0.8, dec=1.0, sus=0.9, rel=2.0, curve= -2,
 	drift=0, vibRate=4, vibDepth=0.1,
 	spread=0.5, detune=0.003,
@@ -180,23 +189,23 @@ SynthDef(\padX, {
 		gate, doneAction: 2);
 
 	// ── PLAYBACK ──
-	bufFrames = BufFrames.kr(bufnum);
+	bufFrames = BufFrames.kr(buf);
 	rate = smoothFreq / bufBasePitch;
 
 	// L/R read from offset positions (PADsynth doc tip)
 	phase  = Phasor.ar(0,
-		rate * BufRateScale.kr(bufnum),
+		rate * BufRateScale.kr(buf),
 		0, bufFrames,
 		Rand(0, bufFrames));
 	phaseR = (phase + (bufFrames * spread * 0.5)).wrap(0, bufFrames);
 
-	sigL = BufRd.ar(1, bufnum, phase, 1, 4);
-	sigR = BufRd.ar(1, bufnum, phaseR, 1, 4);
+	sigL = BufRd.ar(1, buf, phase, 1, 4);
+	sigR = BufRd.ar(1, buf, phaseR, 1, 4);
 
 	// Detuned double for thickness
-	sigD = BufRd.ar(1, bufnum,
+	sigD = BufRd.ar(1, buf,
 		Phasor.ar(0,
-			rate * (1 + detune) * BufRateScale.kr(bufnum),
+			rate * (1 + detune) * BufRateScale.kr(buf),
 			0, bufFrames,
 			Rand(0, bufFrames)),
 		1, 4) * 0.35;
@@ -298,13 +307,12 @@ SynthDef(\padX, {
 	);
 
 	// ─── PADsynth wavetable generator (Nasca O.P. algorithm) ───
-	// Spectrum → random phases → IFFT → Buffer.  Self-contained.
+	// Spectrum → random phases → IFFT → a table registered through ~f2Table.  Self-contained.
 
 	{
 		var padGen = { |fundamental=261.6, bw=50, bwScale=1.0,
-			numH=24, amps, size=65536|
+			numH=24, amps, size=65536, sr=48000|
 
-			var sr = s.sampleRate ? 48000;
 			var halfN = size div: 2;
 			var freqAmp = FloatArray.newClear(halfN);
 			var real, imag, cosTable, result, samples, peak;
@@ -357,50 +365,52 @@ SynthDef(\padX, {
 			samples.as(FloatArray);
 		};
 
-		// ─── Generate all PAD buffers in a fork ───
+		var basePitch = 261.6;
+		var profiles = [
+			// [name, bw, bwScale, numH, ampsFunc, colorID, extraDefs]
+			[\choir,   60,  1.0, 32,
+				{ |n| (1..n).collect { |i| if(i.odd, { 1.0/i }, { 0.25/i }) } }, 6,
+				(atk: 1.0, dec: 1.0, sus: 0.9, rel: 2.5,
+					spread: 0.6, vibDepth: 0.15, lpFreq: 10000)],
 
-		fork {
-			var profiles, basePitch = 261.6;
+			[\strings, 40,  1.0, 32,
+				{ |n| (1..n).collect { |i| 1.0 / i.pow(0.7) } }, 6,
+				(atk: 0.6, dec: 0.8, sus: 0.85, rel: 1.5,
+					spread: 0.5, detune: 0.004, lpFreq: 12000)],
 
-			s.sync;
+			[\bell,    120, 1.4, 24,
+				{ |n| (1..n).collect { |i| exp(i.neg * 0.12) } }, 3,
+				(atk: 0.001, dec: 2.0, sus: 0.1, rel: 3.0,
+					spread: 0.4, vibDepth: 0.02, lpFreq: 16000)],
 
-			profiles = [
-				// [name, bw, bwScale, numH, ampsFunc, colorID, extraDefs]
-				[\choir,   60,  1.0, 32,
-					{ |n| (1..n).collect { |i| if(i.odd, { 1.0/i }, { 0.25/i }) } }, 6,
-					(atk: 1.0, dec: 1.0, sus: 0.9, rel: 2.5,
-						spread: 0.6, vibDepth: 0.15, lpFreq: 10000)],
+			[\warm,    50,  1.0, 32,
+				{ |n| (1..n).collect { |i| 1.0 / i.pow(1.5) } }, 6,
+				(atk: 0.8, dec: 1.5, sus: 0.9, rel: 2.0,
+					spread: 0.5, lpFreq: 5000, hpFreq: 60)],
 
-				[\strings, 40,  1.0, 32,
-					{ |n| (1..n).collect { |i| 1.0 / i.pow(0.7) } }, 6,
-					(atk: 0.6, dec: 0.8, sus: 0.85, rel: 1.5,
-						spread: 0.5, detune: 0.004, lpFreq: 12000)],
+			[\organ,   25,  1.0, 32,
+				{ |n| (1..n).collect { |i|
+					var db = #[0, -3, -6, -9, -12, -15, -18].wrapAt(i-1);
+					db.dbamp / i.sqrt
+				}}, 4,
+				(atk: 0.1, dec: 0.5, sus: 0.95, rel: 0.3,
+					spread: 0.3, vibDepth: 0.05, lpFreq: 8000)],
 
-				[\bell,    120, 1.4, 24,
-					{ |n| (1..n).collect { |i| exp(i.neg * 0.12) } }, 3,
-					(atk: 0.001, dec: 2.0, sus: 0.1, rel: 3.0,
-						spread: 0.4, vibDepth: 0.02, lpFreq: 16000)],
+			[\saw,     35,  1.0, 48,
+				{ |n| (1..n).collect { |i| 1.0 / i } }, 1,
+				(atk: 0.05, dec: 0.4, sus: 0.7, rel: 0.6,
+					spread: 0.4, lpFreq: 6000)],
+		];
 
-				[\warm,    50,  1.0, 32,
-					{ |n| (1..n).collect { |i| 1.0 / i.pow(1.5) } }, 6,
-					(atk: 0.8, dec: 1.5, sus: 0.9, rel: 2.0,
-						spread: 0.5, lpFreq: 5000, hpFreq: 60)],
-
-				[\organ,   25,  1.0, 32,
-					{ |n| (1..n).collect { |i|
-						var db = #[0, -3, -6, -9, -12, -15, -18].wrapAt(i-1);
-						db.dbamp / i.sqrt
-					}}, 4,
-					(atk: 0.1, dec: 0.5, sus: 0.95, rel: 0.3,
-						spread: 0.3, vibDepth: 0.05, lpFreq: 8000)],
-
-				[\saw,     35,  1.0, 48,
-					{ |n| (1..n).collect { |i| 1.0 / i } }, 1,
-					(atk: 0.05, dec: 0.4, sus: 0.7, rel: 0.6,
-						spread: 0.4, lpFreq: 6000)],
-			];
-
-			env[\padBufs] = env[\padBufs] ?? ();
+		// ─── Generate and register the six tables ───
+		// ~f2Table (sc/f2units.scd) is the one way a synth file registers a table it
+		// generates: on a booted server it becomes a Buffer in ~samples, under F2's
+		// load-time compile a WAV file F2 loads beside the project's samples. The
+		// preset names the table — `buf: \choir` — never a buffer number, which is one
+		// server's and would be lost (the front keeps a `buf` NAME as the preset's sample).
+		var gen = {
+			// the rate the tables are tuned for: the server's own, 48 kHz when there is none
+			var sr = s.sampleRate ? 48000;
 
 			profiles.do { |spec|
 				var name     = spec[0];
@@ -411,18 +421,12 @@ SynthDef(\padX, {
 				var colID    = spec[5];
 				var extra    = spec[6];
 				var amps     = ampsFunc.(numH);
-				var samples, buf, defName;
+				var samples, defName;
 
 				"[synthPrim] generating PAD: % ...".format(name).postln;
 
-				samples = padGen.(basePitch, bw, bwScale, numH, amps, 65536);
-
-				buf = Buffer.alloc(s, 65536, 1);
-				s.sync;
-				buf.loadCollection(samples);
-				s.sync;
-
-				env[\padBufs][name] = buf;
+				samples = padGen.(basePitch, bw, bwScale, numH, amps, 65536, sr);
+				env[\f2Table].(name, samples, sr);
 
 				// Register preset: \padChoir, \padStrings, \padBell, etc.
 				defName = ("pad" ++ name.asString[0].toUpper
@@ -430,22 +434,41 @@ SynthDef(\padX, {
 
 				env[\defs][defName] = (
 					instrument: \padX,
-					bufnum: buf.bufnum,
+					buf: name,
 					bufBasePitch: basePitch,
 					colorID: colID,
 				).putAll(extra);
 
-				"[synthPrim]   \\% ready (buf %)".format(
-					defName, buf.bufnum).postln;
+				("[synthPrim]   \\" ++ defName ++ " ready (table " ++ name ++ ")").postln;
 			};
 
-			"[synthPrim] all PAD buffers and presets ready.".postln;
+			"[synthPrim] all PAD tables and presets ready.".postln;
+		};
+		var missing = {
+			"✗ [synthPrim] ~f2Table is missing — this template ships with the engine that defines it (sc/f2units.scd); the PAD tables and presets are NOT registered".postln;
+		};
+
+		if (s.serverRunning) {
+			// A booted server (running this file by hand): off the boot, in a fork — ~f2Table allocates
+			// and fills the buffers behind s.sync. The engine's units file, where ~f2Table
+			// lives, arrives AFTER the project's synths at that boot, so the fork waits for
+			// it — bounded, and aloud when it never comes.
+			fork {
+				var waited = 0;
+				s.sync;
+				while { env[\f2Table].isNil and: { waited < 120 } } { 0.5.wait; waited = waited + 0.5 };
+				if (env[\f2Table].isNil) { missing.value } { gen.value };
+			};
+		} {
+			// No server (F2's load-time compile): synchronously — a fork behind s.sync
+			// would never return here — and ~f2Table writes the tables as files.
+			if (env[\f2Table].isNil) { missing.value } { gen.value };
 		};
 	}.value;
 
 	"[synthPrim] SynthDefs: \\fmX \\amX \\padX".postln;
 	"[synthPrim] FM:  \\fmBass \\fmKeys \\fmLead \\fmPerc \\fmStab".postln;
 	"[synthPrim] AM:  \\amTrem \\amRing \\amPluck \\amBell".postln;
-	"[synthPrim] PAD: \\padChoir \\padStrings \\padBell \\padWarm \\padOrgan \\padSaw (generating...)".postln;
+	"[synthPrim] PAD: \\padChoir \\padStrings \\padBell \\padWarm \\padOrgan \\padSaw".postln;
 
 }.value;
