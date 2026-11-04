@@ -11,7 +11,7 @@
 
 ---
 
-## You can toggle between Bright and Dark
+## You can toggle between Bright and Dark.
 
 <p align="center">
   <a href="docs/images/shot1.png">
