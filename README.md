@@ -11,7 +11,7 @@
 
 ---
 
-## You can toggle between Bright and Dark.
+## You can toggle between Bright and Dark
 
 <p align="center">
   <a href="docs/images/shot1.png">
@@ -290,7 +290,7 @@ my-project/
 │   ├── repeater.scd
 │   ├── phaser.scd
 │   └── amp.scd
-├── Samples/                # Audio files (wav/aif/aiff/flac/ogg) → buffers on the server
+├── Samples/                # Audio files (wav/aif/aiff/flac/ogg/mp3) → buffers on the server
 │   ├── kicks/              #   kicks/808.wav is the sample kicks_808
 │   └── textures/
 ├── Plugins/                # Saved cards / presets / blocks (<Name>.f2p.json),
